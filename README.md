@@ -26,12 +26,14 @@ Before installing the pipeline, make sure you have:
 - [FreeSurfer](https://surfer.nmr.mgh.harvard.edu/fswiki/rel6downloads) installed (tested with v6.0)
   
 ### If running from a Conda environment: 
-- Conda
+- Conda must be installed
 - Apptainer/Singularity installed on the host (if running Singularity version of MICA-PET or running FastSurfer and/or HippUnfold as part of the MICA-PET pipeline)
 - [Connectome Workbench](https://www.humanconnectome.org/software/workbench-command) installed locally (tested with v2.2.1)
+- FreeSurfer must be [sourced](https://surfer.nmr.mgh.harvard.edu/fswiki/SetupConfiguration_Linux) prior to running the pipeline
 
 ### If running from the Apptainer/Singularity container:
-- Apptainer/Singularity
+- Apptainer/Singularity must be installed
+- The FreeSurfer directory (i.e. FREESURFER_HOME) must be mounted as /micapet/freesurfer
   
 ### Optional if FastSurfer and/or HippUnfold need to be run via the MICA-PET pipeline:
 - Singularity container images of [FastSurfer](https://github.com/Deep-MI/FastSurfer/releases/tag/v2.4.2) (tested with v2.4.2) 
@@ -56,7 +58,7 @@ MICA-PET may also be run from an Apptainer/Singularity format (.sif) for use in 
 
 ```bash
 # Either build singularity image from Docker Hub
-singularity build micapet.sif docker://micalab/micapet:v.beta.0.1
+singularity build micapet_v.beta.0.1.sif docker://micalab/micapet:v.beta.0.1
 
 # Or build singularity image locally
 export DOCKER_BUILDKIT=1
@@ -66,7 +68,7 @@ export SINGULARITY_CACHEDIR=/path/to/cachedir
 
 cd micapet
 docker build -t micapet:v.beta.0.1 .
-singularity build micapet.sif docker-daemon://micapet:v.beta.0.1
+singularity build micapet_v.beta.0.1.sif docker-daemon://micapet:v.beta.0.1
 ```
 
 <!--### Docker
@@ -139,8 +141,9 @@ Or via the container:
 ```bash
 # Run MICA-PET pipeline
 singularity run --cleanenv --env FS_LICENSE="/path/to/license.txt" \
--B ${BIDS_DIR}:/bids -B /path/to/LOCAL_FREESURFER_HOME:/micapet/freesurfer \
-/path/to/micapet.sif \
+-B ${BIDS_DIR}:/bids \
+-B /path/to/LOCAL_FREESURFER_HOME:/micapet/freesurfer \
+/path/to/micapet_v.beta.0.1.sif \
 --fastsurfer_img /path/to/fastsurfer-cpu-v2.4.2.sif \
 --hippunfold_img /path/to/hippunfold_v1.4.1.sif \
 --fs_license /path/to/license.txt \
