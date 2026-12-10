@@ -1469,7 +1469,7 @@ def build_history_html() -> str:
         for i, (a, ap, b, bp) in enumerate(rows)
     )
     return (body + '<div class="overview-footer" contenteditable="true">'
-            f'Report generated on {now} | {REPORT_FOOTER_ORG} <br><br> Click on Overview to view the surface maps.</div>')
+            f'Report generated on {now} | {REPORT_FOOTER_ORG} <br>  <br> Click on Overview to view the surface maps.</div>')
 
 
 def build_discussion_html() -> str:
