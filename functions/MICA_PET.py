@@ -60,10 +60,10 @@ def dicom_convert(
     utils.print_time_stamp(f"Starting FastSurfer for subject: {subject}, session: {session}.")
 
     # Create BIDS directory structure if it doesn't exist
-    if not os.path.exists(f"{bids_dir}/rawdata/sub-{subject}/ses-{session}"):
-        os.makedirs(f"{bids_dir}/rawdata/sub-{subject}/ses-{session}")
-        os.makedirs(f"{bids_dir}/rawdata/sub-{subject}/ses-{session}/anat")
-        os.makedirs(f"{bids_dir}/rawdata/sub-{subject}/ses-{session}/pet")
+    if not os.path.exists(f"{bids_dir}/sub-{subject}/ses-{session}"):
+        os.makedirs(f"{bids_dir}/sub-{subject}/ses-{session}")
+        os.makedirs(f"{bids_dir}/sub-{subject}/ses-{session}/anat")
+        os.makedirs(f"{bids_dir}/sub-{subject}/ses-{session}/pet")
 
     # DICOM to NIfTI conversion using dcm2niixpy
     dcm2niix = dcm2niixpy.DCM2NIIX(version="1.0.20241211")
@@ -78,7 +78,7 @@ def dicom_convert(
     elif image_type == "anat":
         dcm2niix.filename = f"sub-{subject}_ses-{session}_T1w"
 
-    dcm2niix.convert(dicom_dir,output_path=f"{bids_dir}/rawdata/sub-{subject}/ses-{session}/{image_type}")
+    dcm2niix.convert(dicom_dir,output_path=f"{bids_dir}/sub-{subject}/ses-{session}/{image_type}")
 
     utils.print_time_stamp("DICOM to NIfTI conversion completed.")
 
@@ -87,6 +87,7 @@ def fastsurfer(
     subject: str,
     session: str,
     bids_dir: str,
+    derivatives_dir: str,
     subj_dir: str,
     fastsurfer_img: str,
     fs_license: str,
@@ -101,6 +102,7 @@ def fastsurfer(
         -subject        : Subject identification. (eg. PX001)
         -session        : Session. (eg. 01)
         -bids_dir       : Path to BIDS directory ( . or FULL PATH)
+        -derivatives_dir : Path to derivatives directory 
         -subj_dir : Specify path to FastSurfer subjects directory. (Default fastsurfer subdirectory in BIDS derivatives directory.)
         -fastsurfer_img : Path to FastSurfer .sif image.
         -fs_license : Path to FreeSurfer license. (eg. license.txt) 
@@ -122,9 +124,9 @@ def fastsurfer(
         print(f"Error: FastSurfer image not found at {fastsurfer_img}")
         sys.exit(1)
 
-    def copy_FSfiles_to_tmp(subj_dir, subject, session, bids_dir):
+    def copy_FSfiles_to_tmp(subj_dir, subject, session, derivatives_dir):
         # copy to tmp to avoid deletion of original files if snakemake fails on fastsurfer rule
-        derivatives_tmp_dir = f"{bids_dir}/derivatives/MICA-PET_{utils.MICA_PET_VERSION}/sub-{subject}/ses-{session}/tmp"
+        derivatives_tmp_dir = f"{derivatives_dir}/MICA-PET_{utils.MICA_PET_VERSION}/sub-{subject}/ses-{session}/tmp"
         os.makedirs(derivatives_tmp_dir, exist_ok=True)
 
         for file in [
@@ -148,14 +150,14 @@ def fastsurfer(
         utils.print_time_stamp("FastSurfer already run. Please rerun with -force flag to overwrite.","red")
         
 
-        copy_FSfiles_to_tmp(subj_dir, subject, session, bids_dir)
+        copy_FSfiles_to_tmp(subj_dir, subject, session, derivatives_dir)
         
         return
     elif os.path.exists(f"{subj_dir}/sub-{subject}_ses-{session}") and force==True:
         shutil.rmtree(f"{subj_dir}/sub-{subject}_ses-{session}", ignore_errors=True)
 
     # Check if T1w image exists
-    T1_path = f"{bids_dir}/rawdata/sub-{subject}/ses-{session}/anat/sub-{subject}_ses-{session}_T1w.nii.gz"
+    T1_path = f"{bids_dir}/sub-{subject}/ses-{session}/anat/sub-{subject}_ses-{session}_T1w.nii.gz"
     if not os.path.exists(T1_path):
         print(f"Error: T1w image not found at {T1_path}")
         sys.exit(1)
@@ -200,7 +202,7 @@ def fastsurfer(
             check=True
         )
 
-        copy_FSfiles_to_tmp(subj_dir, subject, session, bids_dir)
+        copy_FSfiles_to_tmp(subj_dir, subject, session, derivatives_dir)
 
     except subprocess.CalledProcessError as e:
         print(f"An error occurred during Singularity execution: {e}")
@@ -212,6 +214,7 @@ def hippunfold(
         subject: str,
         session: str,
         bids_dir: str,
+        derivatives_dir: str,
         hippunfold_img: str,
         hippunfold_dir: str = None,
         tmpdir: str = None,
@@ -228,6 +231,7 @@ def hippunfold(
         -subject        : Subject identification. (eg. PX001)
         -session        : Session. (eg. 01)
         -bids_dir       : Path to BIDS directory ( . or FULL PATH)
+        -derivatives_dir: Path to derivatives directory
         -hippunfold_img : Path to HippUnfold .sif image.
         -hippunfold_dir : Specify path to HippUnfold output directory. (Default: hippunfold subdirectory in BIDS derivatives directory.)
         -tmpdir         : (Optional) Path to temporary directory. (Default /tmp)
@@ -238,7 +242,7 @@ def hippunfold(
     """
     from spython.main import Client
     from pathlib import Path
-    mica_pet_derivatives = f"{bids_dir}/derivatives/MICA-PET_{utils.MICA_PET_VERSION}"
+    mica_pet_derivatives = f"{derivatives_dir}/MICA-PET_{utils.MICA_PET_VERSION}"
 
     # Check tmpdir
     if tmpdir is None:
@@ -267,7 +271,7 @@ def hippunfold(
 
     # Check if HippUnfold directory exists
     if hippunfold_dir is None: #check if user inputted hippunfold_dir
-        hippunfold_dir = f"{bids_dir}/derivatives/hippunfold_v1.4.1"
+        hippunfold_dir = f"{derivatives_dir}/hippunfold"
         os.makedirs(hippunfold_dir,exist_ok=True) #makes hippunfold_dir if it doesn't already exist
     elif not os.path.exists(hippunfold_dir):
         print(f"Error: HippUnfold directory not found at {hippunfold_dir}")
@@ -278,11 +282,11 @@ def hippunfold(
     # Create BIDS directory structure
     utils.make_bids_dir(mica_pet_derivatives, subject, session)
 
-    def copy_hippunfold_files_to_tmp(hippunfold_dir, subject, session, bids_dir):
+    def copy_hippunfold_files_to_tmp(hippunfold_dir, subject, session, derivatives_dir):
             # copy to tmp to avoid deletion of original files if snakemake fails on hippunfold rule
-            derivatives_tmp_dir = f"{bids_dir}/derivatives/MICA-PET_{utils.MICA_PET_VERSION}/sub-{subject}/ses-{session}/tmp"
+            derivatives_tmp_dir = f"{derivatives_dir}/MICA-PET_{utils.MICA_PET_VERSION}/sub-{subject}/ses-{session}/tmp"
             os.makedirs(derivatives_tmp_dir, exist_ok=True)
-            derivatives_surf_dir = f"{bids_dir}/derivatives/MICA-PET_{utils.MICA_PET_VERSION}/sub-{subject}/ses-{session}/surf"
+            derivatives_surf_dir = f"{derivatives_dir}/MICA-PET_{utils.MICA_PET_VERSION}/sub-{subject}/ses-{session}/surf"
 
             for file in [
                 Path(os.path.join(hippunfold_dir, "hippunfold", f"sub-{subject}", f"ses-{session}", "surf", f"sub-{subject}_ses-{session}_hemi-L_space-T1w_den-2mm_label-hipp_midthickness.surf.gii")),
@@ -297,7 +301,7 @@ def hippunfold(
     if os.path.exists(os.path.join(hippunfold_dir, "hippunfold", f"sub-{subject}", f"ses-{session}", "surf", f"sub-{subject}_ses-{session}_hemi-L_space-T1w_den-2mm_label-hipp_midthickness.surf.gii")) and force==False:
         utils.print_time_stamp("HippUnfold already run. Please rerun with -force flag to overwrite.","red")
 
-        copy_hippunfold_files_to_tmp(hippunfold_dir, subject, session, bids_dir)
+        copy_hippunfold_files_to_tmp(hippunfold_dir, subject, session, derivatives_dir)
 
         return
 
@@ -305,7 +309,7 @@ def hippunfold(
 
     # Check T1 path
     if T1_path is None: #check if user inputted T1_path 
-        if not os.path.exists(f"{bids_dir}/rawdata/sub-{subject}/ses-{session}/anat/sub-{subject}_ses-{session}_T1w.nii.gz"): # if not T1_path inputted, does T1w image exist already in BIDS?
+        if not os.path.exists(f"{bids_dir}/sub-{subject}/ses-{session}/anat/sub-{subject}_ses-{session}_T1w.nii.gz"): # if not T1_path inputted, does T1w image exist already in BIDS?
             print(f"Error: T1w image for subject {subject}, session {session} does not exist. Please specify T1_path argument and replace subject name with "+"{subject}.")
             sys.exit(1)
         else: 
@@ -371,14 +375,14 @@ def hippunfold(
     elif isinstance(result, str):
         print(result)
 
-    copy_hippunfold_files_to_tmp(hippunfold_dir, subject, session, bids_dir)
+    copy_hippunfold_files_to_tmp(hippunfold_dir, subject, session, derivatives_dir)
 
     utils.print_time_stamp(f"HippUnfold completed for subject: {subject}, session: {session}.","green")
 
 def cortical_surface(
         subject: str,
         session: str,
-        bids_dir: str,
+        derivatives_dir: str,
         subj_dir: str
 ):
     """
@@ -388,14 +392,14 @@ def cortical_surface(
     The script requires the following arguments:
         -subject        : Subject identification. (eg. PX001)
         -session        : Session. (eg. 01)
-        -bids_dir       : Path to BIDS directory ( . or FULL PATH)
+        -derivatives_dir: Path to derivatives directory.
         -subj_dir       : Specify path to FreeSurfer/FastSurfer subjects directory.
     """
     from nipype.interfaces.freesurfer import FSCommand, MRIsConvert
     from nipype.interfaces.workbench.base import WBCommand
 
     f_surf_dir = f"{os.path.realpath(subj_dir)}/sub-{subject}_ses-{session}"
-    mica_pet_derivatives = f"{bids_dir}/derivatives/MICA-PET_{utils.MICA_PET_VERSION}"
+    mica_pet_derivatives = f"{derivatives_dir}/MICA-PET_{utils.MICA_PET_VERSION}"
     FSCommand.set_default_subjects_dir(subj_dir)
 
     # Check if surface files exists
@@ -493,6 +497,7 @@ def linear_coreg(
     session: str,
     trc: str,
     bids_dir: str,
+    derivatives_dir: str,
     subj_dir: str,
     edge_reg: bool = False,
     pet: str = None,
@@ -506,6 +511,7 @@ def linear_coreg(
         -session        : Session. (eg. 01)
         -trc            : Tracer (eg. FDG, MK6240)
         -bids_dir       : Path to BIDS directory ( . or FULL PATH)
+        -derivatives_dir: Path to derivatives directory.
         -subj_dir       : Specify path to FreeSurfer/FastSurfer subjects directory.
         -edge_reg       : Uses edge-based registration method for PET to T1w registration rather than FreeSurfer mri_coreg.
         -pet            : (Optional) Specify path to PET nifti file. Default: sub-<sub>_ses-<ses>_trc-<trc>_pet.nii.gz in pet BIDS directory.
@@ -514,18 +520,18 @@ def linear_coreg(
     from nipype.interfaces.freesurfer import MRICoreg, ApplyVolTransform, FSCommand, MRIConvert, FSCommand
     from nipype.interfaces.freesurfer.utils import LTAConvert
 
-    mica_pet_derivatives = f"{bids_dir}/derivatives/MICA-PET_{utils.MICA_PET_VERSION}"
+    mica_pet_derivatives = f"{derivatives_dir}/MICA-PET_{utils.MICA_PET_VERSION}"
     FSCommand.set_default_subjects_dir(subj_dir)
 
     # Check if PET/MRI exists
     if pet is None:
-        pet = f"{bids_dir}/rawdata/sub-{subject}/ses-{session}/pet/sub-{subject}_ses-{session}_trc-{trc}_pet.nii.gz"
+        pet = f"{bids_dir}/sub-{subject}/ses-{session}/pet/sub-{subject}_ses-{session}_trc-{trc}_pet.nii.gz"
     if not os.path.exists(pet):
         print(f"Error: PET image {pet} does not exist. Please specify pet argument.")
         sys.exit(1)
 
     if mri is None: 
-        mri = f"{bids_dir}/rawdata/sub-{subject}/ses-{session}/anat/sub-{subject}_ses-{session}_T1w.nii.gz"
+        mri = f"{bids_dir}/sub-{subject}/ses-{session}/anat/sub-{subject}_ses-{session}_T1w.nii.gz"
         if not os.path.exists(mri):
             print(f"Error: MRI image for subject {subject}, session {session} does not exist. Please specify mri argument.")
             sys.exit(1)
@@ -534,7 +540,7 @@ def linear_coreg(
         sys.exit(1)
 
     # Check if transmission PET scan exists
-    transmission_list = sorted(glob.glob(f"{bids_dir}/rawdata/sub-{subject}/ses-{session}/pet/sub-{subject}_ses-{session}_*transmission*.nii.gz"))
+    transmission_list = sorted(glob.glob(f"{bids_dir}/sub-{subject}/ses-{session}/pet/sub-{subject}_ses-{session}_*transmission*.nii.gz"))
     if len(transmission_list) > 1:
         print(f"Warning: Multiple transmission scans found for subject {subject}, session {session}. Using the first one found: {transmission_list[0]}")
     transmission = transmission_list[0] if len(transmission_list) > 0 else None
@@ -786,7 +792,7 @@ def nonlinear_coreg(
     subject: str,
     session: str,
     trc: str,
-    bids_dir: str,
+    derivatives_dir: str,
     pvc_method: str,
     ref_region: str
 ):
@@ -796,7 +802,7 @@ def nonlinear_coreg(
         -subject        : Subject identification. (eg. PX001)
         -session        : Session. (eg. 01)
         -trc            : Tracer (eg. FDG, MK6240)
-        -bids_dir       : Path to BIDS directory ( . or FULL PATH)
+        -derivatives_dir: Path to derivatives directory.
         -subj_dir       : Specify path to FreeSurfer/FastSurfer subjects directory.
         -pvc_method     : PVC method used for PET image. Options: 'RBV-FS','MG-FS', 'MG', 'IY', 'LABBE', 'RL', 'VC', 'RBV', 'LABBE+RBV', 'RBV+VC', 'RBV+RL', 'LABBE+RBV+VC', 'LABBE+RBV+RL', 'MTC', 'LABBE+MTC', 'MTC+VC', 'MTC+RL', 'LABBE+MTC+VC', 'LABBE+MTC+RL', 'IY+VC', 'IY+RL', 'MG+VC', 'MG+RL'.
         -ref_region     : Reference regions to use. eg. 'pons','cerebellarGM','cerebellum','composite','WM','GM'.
@@ -815,7 +821,7 @@ def nonlinear_coreg(
         print(f"Error: lamareg weights not found at {lamareg_weights_path}. Please ensure the lamareg weights are downloaded.")
         sys.exit(1)
 
-    mica_pet_derivatives = f"{bids_dir}/derivatives/MICA-PET_{utils.MICA_PET_VERSION}"
+    mica_pet_derivatives = f"{derivatives_dir}/MICA-PET_{utils.MICA_PET_VERSION}"
 
     for pvc in ['none']:
         # register PET to MNI
@@ -868,7 +874,7 @@ def nonlinear_coreg(
 def gtm_seg(
     subject: str,
     session: str,
-    bids_dir: str,
+    derivatives_dir: str,
     subj_dir: str,
     threads: int = 1,
     force: bool = False   
@@ -879,14 +885,14 @@ def gtm_seg(
     The script requires the following arguments:
         -subject        : Subject identification. (eg. PX001)
         -session        : Session. (eg. 01)
-        -bids_dir       : Path to BIDS directory ( . or FULL PATH)
+        -derivatives_dir: Path to derivatives directory.
         -subj_dir       : Specify path to FreeSurfer/FastSurfer subjects directory.
         -threads        : (Optional) Number of threads to use for FreeSurfer tools.
         -force          : (Optional) Force gtmseg even if output exists.
     """
 
     from nipype.interfaces.freesurfer import ApplyVolTransform, MRIConvert, GTMSeg, CARegister
-    mica_pet_derivatives = f"{bids_dir}/derivatives/MICA-PET_{utils.MICA_PET_VERSION}"
+    mica_pet_derivatives = f"{derivatives_dir}/MICA-PET_{utils.MICA_PET_VERSION}"
     f_surf_dir = f"{os.path.realpath(subj_dir)}/sub-{subject}_ses-{session}"
 
     # Determine segmentation type   
@@ -1009,6 +1015,7 @@ def pvc(
     session: str,
     trc: str,
     bids_dir: str,
+    derivatives_dir: str,
     subj_dir: str,
     pvc_method: str,
     psf: float,
@@ -1027,6 +1034,7 @@ def pvc(
         -session        : Session. (eg. 01)
         -trc            : Tracer (eg. FDG, MK6240)
         -bids_dir       : Path to BIDS directory ( . or FULL PATH)
+        -derivatives_dir: Path to derivatives directory.
         -subj_dir       : Specify path to FreeSurfer/FastSurfer subjects directory.
         -psf            : Scanner PSF FWHM in mm (eg. 4.5)
         -pvc_method     : PVC method used for PET image. Options: 'RBV-FS','MG-FS', 'MG', 'IY', 'LABBE', 'RL', 'VC', 'RBV', 'LABBE+RBV', 'RBV+VC', 'RBV+RL', 'LABBE+RBV+VC', 'LABBE+RBV+RL', 'MTC', 'LABBE+MTC', 'MTC+VC', 'MTC+RL', 'LABBE+MTC+VC', 'LABBE+MTC+RL', 'IY+VC', 'IY+RL', 'MG+VC', 'MG+RL'.
@@ -1040,7 +1048,7 @@ def pvc(
     """
     from nipype.interfaces.freesurfer import FSCommand
     f_surf_dir = f"{os.path.realpath(subj_dir)}/sub-{subject}_ses-{session}"
-    mica_pet_derivatives = f"{bids_dir}/derivatives/MICA-PET_{utils.MICA_PET_VERSION}"
+    mica_pet_derivatives = f"{derivatives_dir}/MICA-PET_{utils.MICA_PET_VERSION}"
     FSCommand.set_default_subjects_dir(subj_dir)
 
     utils.print_time_stamp(f"Starting PVC for subject: {subject}, session: {session}, tracer: {trc}, method: {pvc_method}.")
@@ -1069,7 +1077,7 @@ def pvc(
             sys.exit(1)
 
         gtmpvc = freesurfer.GTMPVC()
-        gtmpvc.inputs.in_file = f"{bids_dir}/rawdata/sub-{subject}/ses-{session}/pet/sub-{subject}_ses-{session}_trc-{trc}_pet.nii.gz"
+        gtmpvc.inputs.in_file = f"{bids_dir}/sub-{subject}/ses-{session}/pet/sub-{subject}_ses-{session}_trc-{trc}_pet.nii.gz"
         gtmpvc.inputs.reg_file = f'{mica_pet_derivatives}/sub-{subject}/ses-{session}/xfm/sub-{subject}_ses-{session}_trc-{trc}_from-pet_to-T1wFS_xfm.reg.lta'
         gtmpvc.inputs.psf = psf
         gtmpvc.inputs.segmentation = f"{f_surf_dir}/mri/gtmseg.mgz"
@@ -1176,7 +1184,7 @@ def project_pet_data(
     subject: str,
     session: str,
     trc: str,
-    bids_dir: str,
+    derivatives_dir: str,
     subj_dir: str,
     pvc_method: str,
     ref_region: str,
@@ -1193,7 +1201,7 @@ def project_pet_data(
             -subject        : Subject identification. (eg. PX001)
             -session        : Session. (eg. 01)
             -trc            : Tracer (eg. FDG, MK6240)
-            -bids_dir       : Path to BIDS directory ( . or FULL PATH)
+            -derivatives_dir: Path to derivatives directory.
             -subj_dir       : Specify path to FreeSurfer/FastSurfer subjects directory.
             -pvc_method     : PVC method used for PET image. Options: 'RBV-FS', 'MG-FS', 'MG', 'IY', 'LABBE', 'RL', 'VC', 'RBV', 'LABBE+RBV', 'RBV+VC', 'RBV+RL', 'LABBE+RBV+VC', 'LABBE+RBV+RL', 'MTC', 'LABBE+MTC', 'MTC+VC', 'MTC+RL', 'LABBE+MTC+VC', 'LABBE+MTC+RL', 'IY+VC', 'IY+RL', 'MG+VC', 'MG+RL'.
             -ref_region : Reference regions to use for projection. eg. 'pons','cerebellarGM','cerebellum','composite','WM','GM'. Default: 'pons'.
@@ -1204,7 +1212,7 @@ def project_pet_data(
     import pandas as pd
     from pathlib import Path
 
-    mica_pet_derivatives = f"{bids_dir}/derivatives/MICA-PET_{utils.MICA_PET_VERSION}"
+    mica_pet_derivatives = f"{derivatives_dir}/MICA-PET_{utils.MICA_PET_VERSION}"
     f_surf_dir = f"{os.path.realpath(subj_dir)}/sub-{subject}_ses-{session}"
     FSCommand.set_default_subjects_dir(subj_dir)
 
@@ -1234,7 +1242,7 @@ def project_pet_data(
     # check if hippunfold_dir exists
     if hippocampal:
         if hippunfold_dir is None: #check if user inputted hippunfold_dir
-            hippunfold_dir = f"{bids_dir}/derivatives/hippunfold_v1.4.1" 
+            hippunfold_dir = f"{derivatives_dir}/hippunfold" 
             if not os.path.exists(hippunfold_dir):
                 print(f"Error: HippUnfold directory {hippunfold_dir} does not exist.")
                 sys.exit(1)
@@ -1327,7 +1335,7 @@ def suvr(
     subject: str,
     session: str,
     trc: str,
-    bids_dir: str,
+    derivatives_dir: str,
     subj_dir: str,
     pvc_method: str,
     ref_region: str
@@ -1339,7 +1347,7 @@ def suvr(
             -subject        : Subject identification. (eg. PX001)
             -session        : Session. (eg. 01)
             -trc            : Tracer (eg. FDG, MK6240)
-            -bids_dir       : Path to BIDS directory ( . or FULL PATH)
+            -derivatives_dir: Path to derivatives directory.
             -subj_dir       : Specify path to FreeSurfer/FastSurfer subjects directory.
             -pvc_method     : PVC method used for PET image. Options: 'RBV-FS','MG-FS', 'MG', 'IY', 'LABBE', 'RL', 'VC', 'RBV', 'LABBE+RBV', 'RBV+VC', 'RBV+RL', 'LABBE+RBV+VC', 'LABBE+RBV+RL', 'MTC', 'LABBE+MTC', 'MTC+VC', 'MTC+RL', 'LABBE+MTC+VC', 'LABBE+MTC+RL', 'IY+VC', 'IY+RL', 'MG+VC', 'MG+RL'.
             -ref_region : Reference regions to use for projection. eg. 'pons','cerebellarGM','cerebellum','composite','WM','GM'. Default: 'pons'.
@@ -1355,7 +1363,7 @@ def suvr(
     ref_region_list = ref_region_list_df.ref_region.to_list()
     
     f_surf_dir = f"{os.path.realpath(subj_dir)}/sub-{subject}_ses-{session}"
-    mica_pet_derivatives = f"{bids_dir}/derivatives/MICA-PET_{utils.MICA_PET_VERSION}"
+    mica_pet_derivatives = f"{derivatives_dir}/MICA-PET_{utils.MICA_PET_VERSION}"
     FSCommand.set_default_subjects_dir(subj_dir)
 
     utils.print_time_stamp(f"Starting SUVR calculation for subject: {subject}, session: {session}, tracer: {trc}, PVC method: {pvc_method}, reference regions: {ref_region}.")
@@ -1451,7 +1459,7 @@ def subcortical_map(
     subject: str,
     session: str,
     trc: str,
-    bids_dir: str,
+    derivatives_dir: str,
     subj_dir: str,
     pvc_method: str,
     ref_region: str
@@ -1464,7 +1472,7 @@ def subcortical_map(
             -subject        : Subject identification. (eg. PX001)
             -session        : Session. (eg. 01)
             -trc            : Tracer (eg. FDG, MK6240)
-            -bids_dir       : Path to BIDS directory ( . or FULL PATH)
+            -derivatives_dir: Path to derivatives directory.
             -subj_dir       : Specify path to FreeSurfer/FastSurfer subjects directory.
             -pvc_method     : PVC method used for PET image. Options: 'RBV-FS', 'MG-FS', 'MG', 'IY', 'LABBE', 'RL', 'VC', 'RBV', 'LABBE+RBV', 'RBV+VC', 'RBV+RL', 'LABBE+RBV+VC', 'LABBE+RBV+RL', 'MTC', 'LABBE+MTC', 'MTC+VC', 'MTC+RL', 'LABBE+MTC+VC', 'LABBE+MTC+RL', 'IY+VC', 'IY+RL', 'MG+VC', 'MG+RL'.
             -ref_region : Reference regions to use for projection. eg. 'pons','cerebellarGM','cerebellum','composite','WM','GM'. Default: 'pons'.
@@ -1472,7 +1480,7 @@ def subcortical_map(
     from nibabel.processing import resample_from_to
     import csv
     f_surf_dir = f"{os.path.realpath(subj_dir)}/sub-{subject}_ses-{session}"
-    mica_pet_derivatives = f"{bids_dir}/derivatives/MICA-PET_{utils.MICA_PET_VERSION}"
+    mica_pet_derivatives = f"{derivatives_dir}/MICA-PET_{utils.MICA_PET_VERSION}"
     qc_dir = f"{mica_pet_derivatives}/sub-{subject}/ses-{session}/qc"
 
     space='T1wFS'
@@ -1517,6 +1525,7 @@ def report(
     session: str,
     trc: str,
     bids_dir: str,
+    derivatives_dir: str,
     subj_dir: str,
     pvc_method: str,
     ref_region: str,
@@ -1534,6 +1543,7 @@ def report(
             -session        : Session. (eg. 01)
             -trc            : Tracer (eg. FDG, MK6240)
             -bids_dir       : Path to BIDS directory ( . or FULL PATH)
+            -derivatives_dir: Path to derivatives directory.
             -subj_dir       : Specify path to FreeSurfer/FastSurfer subjects directory.
             -pvc_method     : PVC method used for PET image. Options: 'RBV-FS', 'MG-FS', 'MG', 'IY', 'LABBE', 'RL', 'VC', 'RBV', 'LABBE+RBV', 'RBV+VC', 'RBV+RL', 'LABBE+RBV+VC', 'LABBE+RBV+RL', 'MTC', 'LABBE+MTC', 'MTC+VC', 'MTC+RL', 'LABBE+MTC+VC', 'LABBE+MTC+RL', 'IY+VC', 'IY+RL', 'MG+VC', 'MG+RL'.
             -ref_region : Reference regions to use for projection. eg. 'pons','cerebellarGM','cerebellum','composite','WM','GM'. Default: 'pons'.
@@ -1570,7 +1580,7 @@ def report(
     if reference_dir not in sys.path:
         sys.path.insert(0, reference_dir)
 
-    mica_pet_derivatives = f"{bids_dir}/derivatives/MICA-PET_{utils.MICA_PET_VERSION}"
+    mica_pet_derivatives = f"{derivatives_dir}/MICA-PET_{utils.MICA_PET_VERSION}"
     f_surf_dir = f"{os.path.realpath(subj_dir)}/sub-{subject}_ses-{session}"
     qc_dir = f"{mica_pet_derivatives}/sub-{subject}/ses-{session}/qc"
     FSCommand.set_default_subjects_dir(subj_dir)
@@ -1917,7 +1927,7 @@ def report(
 
     def plot_roi(subject,session,bids_dir,qc_dir,mica_pet_derivatives,ref_region,trc,pvc_method):
         pet_derivatives=f'{mica_pet_derivatives}'
-        mri_derivatives=f'{bids_dir}/derivatives/fastsurfer'
+        mri_derivatives=f'{derivatives_dir}/fastsurfer'
 
         img_stream = f"{qc_dir}/sub-{subject}_ses-{session}_pvc-{pvc_method}_ref-{ref_region}_trc-{trc}_SUVR_plot_roi_clin_report.png"
 
@@ -1937,7 +1947,7 @@ def report(
         from utils import convert_array_to_gifti
 
         pet_derivatives=f'{mica_pet_derivatives}'
-        mri_derivatives=f'{bids_dir}/derivatives/fastsurfer'
+        mri_derivatives=f'{derivatives_dir}/fastsurfer'
         # pvc_method = 'none'
         Z_score_threhold = 1.96
 
@@ -2157,7 +2167,7 @@ def report(
         # display.stop()
 
     # remove derivatives tmp directory
-    derivatives_tmp_files = f"{bids_dir}/derivatives/MICA-PET_{utils.MICA_PET_VERSION}/sub-{subject}/ses-{session}/tmp"
+    derivatives_tmp_files = f"{derivatives_dir}/MICA-PET_{utils.MICA_PET_VERSION}/sub-{subject}/ses-{session}/tmp"
     utils.cleanup_tmp(derivatives_tmp_files)
 
     utils.print_time_stamp("Report completed.")
@@ -2184,7 +2194,7 @@ if __name__ == "__main__":
         ----------------------------
             -subj_dir       : Specify path to FreeSurfer/FastSurfer subjects directory.
             -existing-freesurfer-dir : Path to existing FreeSurfer subject outputs directory (ex. /path/to/freesurfer/sub-01_ses-01). If provided, will create symlinks instead of running FastSurfer.
-            -existing-hippunfold-dir : Path to existing HippUnfold subject outputs directory (ex. /path/to/hippunfold_v1.4.1/hippunfold/sub-01/ses-01). If provided, will create symlinks instead of running HippUnfold.
+            -existing-hippunfold-dir : Path to existing HippUnfold subject outputs directory (ex. /path/to/hippunfold/hippunfold/sub-01/ses-01). If provided, will create symlinks instead of running HippUnfold.
             -hippunfold-cache-dir : Path to hippunfold cache directory.
             -skip-hippunfold : Flag to skip HippUnfold processing. If set, will not run HippUnfold and will not require HippUnfold outputs.
             -edge-reg       : Flag to use edge-based registration method for PET to T1w registration rather than FreeSurfer mri_coreg.
@@ -2225,7 +2235,7 @@ if __name__ == "__main__":
     parser.add_argument("-fs_license", dest="fs_license", type=str, required=True, help="(Str) Specify path to FreeSurfer license.")
     parser.add_argument("-hippunfold_img", dest="hippunfold_img", type=str, help="(Str) Specify path to HippUnfold singularity image.")
     parser.add_argument("-existing-freesurfer-dir", dest="existing_freesurfer_dir", type=str, help="(Str) Specify path to existing FreeSurfer subject outputs directory (ex. /path/to/freesurfer/sub-01_ses-01). If provided, will create symlinks instead of running FastSurfer.")
-    parser.add_argument("-existing-hippunfold-dir", dest="existing_hippunfold_dir", type=str, help="(Str) Specify path to existing HippUnfold subject outputs directory (ex. /path/to/hippunfold_v1.4.1/hippunfold/sub-01/ses-01). If provided, will create symlinks instead of running FastSurfer.")
+    parser.add_argument("-existing-hippunfold-dir", dest="existing_hippunfold_dir", type=str, help="(Str) Specify path to existing HippUnfold subject outputs directory (ex. /path/to/hippunfold/hippunfold/sub-01/ses-01). If provided, will create symlinks instead of running FastSurfer.")
     parser.add_argument("-hippunfold-cache-dir", dest="hippunfold_cache_dir", type=str, help="(Str) Specify path to hippunfold cache directory.")
     parser.add_argument("-skip-hippunfold", dest="skip_hippunfold", action='store_true', help="(Flag) Skip HippUnfold processing. If set, will not run HippUnfold and will not require HippUnfold outputs.")
     parser.add_argument("-edge-reg", dest="edge_reg", action='store_true', help="(Flag) Use edge-based registration method for PET to T1w registration rather than FreeSurfer mri_coreg.")
@@ -2297,7 +2307,7 @@ if __name__ == "__main__":
         hippunfold_dir = None
         hippocampal = False
     else:
-        hippunfold_dir = f"{args.bids_dir}/derivatives/hippunfold_v1.4.1/hippunfold"
+        hippunfold_dir = f"{args.bids_dir}/derivatives/hippunfold/hippunfold"
         hippocampal = True
     
     if args.existing_hippunfold_dir:
@@ -2323,7 +2333,7 @@ if __name__ == "__main__":
                 session=args.session,
                 bids_dir=args.bids_dir,
                 hippunfold_img=args.hippunfold_img,
-                hippunfold_dir=f"{args.bids_dir}/derivatives/hippunfold_v1.4.1",
+                hippunfold_dir=f"{args.bids_dir}/derivatives/hippunfold",
                 tmpdir=tmpdir,
                 cachedir=args.hippunfold_cache_dir,
                 threads=args.threads,
@@ -2405,7 +2415,7 @@ if __name__ == "__main__":
         pvc_method=args.pvc_method,
         ref_region=args.ref_region,
         tmpdir=tmpdir,
-        hippunfold_dir=f"{args.bids_dir}/derivatives/hippunfold_v1.4.1",
+        hippunfold_dir=f"{args.bids_dir}/derivatives/hippunfold",
         cortical=True,
         hippocampal=hippocampal,
         smoothing=args.smoothing

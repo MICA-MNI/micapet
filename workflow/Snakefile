@@ -26,7 +26,7 @@ inputs = generate_inputs(
 MICA_PET_VERSION = os.environ.get("MICA_PET_VERSION", "v.beta.0.1")
 MICAPET_DIR_NAME = f"MICA-PET_{MICA_PET_VERSION}"
 FASTSURFER_DIR_NAME = "fastsurfer"
-HIPPUNFOLD_DIR_NAME = "hippunfold_v1.4.1"
+HIPPUNFOLD_DIR_NAME = "hippunfold"
 
 # Output root directory (from snakebids app or config)
 root = config.get("output_dir", os.path.join(config["bids_dir"], "derivatives"))

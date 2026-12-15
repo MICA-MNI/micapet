@@ -27,6 +27,7 @@ rule fastsurfer:
         aparc_aseg = os.path.join(root, MICAPET_DIR_NAME, "sub-{subject}", "ses-{session}", "tmp", "aparc+aseg.mgz"),
     params:
         bids_dir = config["bids_dir"],
+        derivatives_dir = config["output_dir"],
         fs_license = config.get("fs_license"),
         img = config.get("fastsurfer_img"),
         # FastSurfer uses -subj_dir to specify where to write outputs
@@ -45,6 +46,7 @@ rule fastsurfer:
             subject='{wildcards.subject}',
             session='{wildcards.session}',
             bids_dir='{params.bids_dir}',
+            derivatives_dir='{params.derivatives_dir}',
             subj_dir='{params.subj_dir}',
             fastsurfer_img='{params.img}',
             fs_license='{params.fs_license}',
@@ -64,6 +66,7 @@ if not config.get("skip_hippunfold", False): #and not config.get("existing_hippu
             hipp_rh = os.path.join(root, MICAPET_DIR_NAME, "sub-{subject}", "ses-{session}", "tmp", "sub-{subject}_ses-{session}_hemi-R_space-T1w_den-2mm_label-hipp_midthickness.surf.gii"),
         params:
             bids_dir = config["bids_dir"],
+            derivatives_dir = config["output_dir"],
             img = config.get("hippunfold_img"),
             # hippunfold.py uses -hippunfold_dir NOT -output_dir
             hippunfold_dir = os.path.join(root, HIPPUNFOLD_DIR_NAME),
@@ -81,6 +84,7 @@ if not config.get("skip_hippunfold", False): #and not config.get("existing_hippu
                 subject='{wildcards.subject}',
                 session='{wildcards.session}',
                 bids_dir='{params.bids_dir}',
+                derivatives_dir='{params.derivatives_dir}',
                 hippunfold_dir='{params.hippunfold_dir}',
                 hippunfold_img='{params.img}',
                 tmpdir='{params.tmpdir}',
@@ -122,7 +126,8 @@ rule cortical_surface:
         fsnative_L = os.path.join(root, FASTSURFER_DIR_NAME, "sub-{subject}_ses-{session}", "surf", "sub-{subject}_ses-{session}_hemi-L_surf-fsnative_label-midthickness.surf.gii"),
         fsnative_R = os.path.join(root, FASTSURFER_DIR_NAME, "sub-{subject}_ses-{session}", "surf", "sub-{subject}_ses-{session}_hemi-R_surf-fsnative_label-midthickness.surf.gii"),
     params:
-        bids_dir = config["bids_dir"],
+        # bids_dir = config["bids_dir"],
+        derivatives_dir = config["output_dir"],
         subj_dir = os.path.join(root, FASTSURFER_DIR_NAME),
         output_dir = root,
         log_dir = os.path.join(root, "logs", "cortical_surface"),
@@ -135,7 +140,7 @@ rule cortical_surface:
             python -u -c "from MICA_PET import cortical_surface; cortical_surface(
                 subject='{wildcards.subject}',
                 session='{wildcards.session}',
-                bids_dir='{params.bids_dir}',
+                derivatives_dir='{params.derivatives_dir}',
                 subj_dir='{params.subj_dir}'
             )" \
                 > {log} 2>&1
@@ -216,6 +221,7 @@ rule linear_coreg:
         pet_native = os.path.join(root, MICAPET_DIR_NAME, "sub-{subject}", "ses-{session}", "pet", "sub-{subject}_ses-{session}_space-T1wNativepro_pvc-none_ref-none_trc-{trc}_pet.nii.gz"),
     params:
         bids_dir = config["bids_dir"],
+        derivatives_dir = config["output_dir"],
         subj_dir = os.path.join(root, FASTSURFER_DIR_NAME),
         output_dir = root,
         log_dir = os.path.join(root, "logs", "linear_coreg"),
@@ -232,6 +238,7 @@ rule linear_coreg:
                 session='{wildcards.session}',
                 trc='{wildcards.trc}',
                 bids_dir='{params.bids_dir}',
+                derivatives_dir='{params.derivatives_dir}',
                 subj_dir='{params.subj_dir}',
                 edge_reg={params.edge_reg}
             )" \
@@ -263,7 +270,8 @@ rule gtm_seg:
         gtmseg_fs = os.path.join(root, MICAPET_DIR_NAME, "sub-{subject}", "ses-{session}", "anat", "sub-{subject}_ses-{session}_space-T1wFS_desc-gtmseg.nii.gz"),
         gtmseg_nativepro = os.path.join(root, MICAPET_DIR_NAME, "sub-{subject}", "ses-{session}", "anat", "sub-{subject}_ses-{session}_space-T1wNativepro_desc-gtmseg.nii.gz"),
     params:
-        bids_dir = config["bids_dir"],
+        # bids_dir = config["bids_dir"],
+        derivatives_dir = config["output_dir"],
         # gtm_seg.py uses -subj_dir
         subj_dir = os.path.join(root, FASTSURFER_DIR_NAME),
         output_dir = root,
@@ -278,7 +286,7 @@ rule gtm_seg:
             python -u -c "from MICA_PET import gtm_seg; gtm_seg(
                 subject='{wildcards.subject}',
                 session='{wildcards.session}',
-                bids_dir='{params.bids_dir}',
+                derivatives_dir='{params.derivatives_dir}',
                 subj_dir='{params.subj_dir}',
                 threads={threads}
             )" \
@@ -297,6 +305,7 @@ rule pvc:
         pvc_pet_native = os.path.join(root, MICAPET_DIR_NAME, "sub-{subject}", "ses-{session}", "pet", "sub-{subject}_ses-{session}_space-T1wNativepro_pvc-"+get_pvc_method()+"_ref-none_trc-{trc}_pet.nii.gz"),
     params:
         bids_dir = config["bids_dir"],
+        derivatives_dir = config["output_dir"],
         subj_dir = os.path.join(root, FASTSURFER_DIR_NAME),
         psf = config.get("psf", 4.5),
         output_dir = root,
@@ -316,6 +325,7 @@ rule pvc:
                 session='{wildcards.session}',
                 trc='{wildcards.trc}',
                 bids_dir='{params.bids_dir}',
+                derivatives_dir='{params.derivatives_dir}',
                 subj_dir='{params.subj_dir}',
                 pvc_method='{params.pvc_method}',
                 psf={params.psf},
@@ -336,7 +346,8 @@ rule suvr:
         suvr_pet_fs_pvc = os.path.join(root, MICAPET_DIR_NAME, "sub-{subject}", "ses-{session}", "pet", "sub-{subject}_ses-{session}_space-T1wFS_pvc-"+get_pvc_method()+"_ref-" + get_ref_region() + "_trc-{trc}_pet.nii.gz"),
         suvr_pet_native_pvc = os.path.join(root, MICAPET_DIR_NAME, "sub-{subject}", "ses-{session}", "pet", "sub-{subject}_ses-{session}_space-T1wNativepro_pvc-"+get_pvc_method()+"_ref-" + get_ref_region() + "_trc-{trc}_pet.nii.gz"),
     params:
-        bids_dir = config["bids_dir"],
+        # bids_dir = config["bids_dir"],
+        derivatives_dir = config["output_dir"],
         subj_dir = os.path.join(root, FASTSURFER_DIR_NAME),
         ref_region = lambda wildcards: get_ref_region(),
         output_dir = root,
@@ -352,7 +363,7 @@ rule suvr:
                 subject='{wildcards.subject}',
                 session='{wildcards.session}',
                 trc='{wildcards.trc}',
-                bids_dir='{params.bids_dir}',
+                derivatives_dir='{params.derivatives_dir}',
                 subj_dir='{params.subj_dir}',
                 pvc_method='{params.pvc_method}',
                 ref_region='{params.ref_region}'
@@ -376,7 +387,8 @@ if config.get("nonlinear_coreg", True):
             nonsuvr_pet_native_mni = os.path.join(root, MICAPET_DIR_NAME, "sub-{subject}", "ses-{session}", "pet", "sub-{subject}_ses-{session}_space-MNI_pvc-none_ref-none_trc-{trc}_pet.nii.gz"),
             nonsuvr_pet_native_pvc_mni = os.path.join(root, MICAPET_DIR_NAME, "sub-{subject}", "ses-{session}", "pet", "sub-{subject}_ses-{session}_space-MNI_pvc-"+get_pvc_method()+"_ref-none_trc-{trc}_pet.nii.gz"),
         params:
-            bids_dir = config["bids_dir"],
+            # bids_dir = config["bids_dir"],
+            derivatives_dir = config["output_dir"],
             subj_dir = os.path.join(root, FASTSURFER_DIR_NAME),
             ref_region = lambda wildcards: get_ref_region(),
             output_dir = root,
@@ -392,7 +404,7 @@ if config.get("nonlinear_coreg", True):
                     subject='{wildcards.subject}',
                     session='{wildcards.session}',
                     trc='{wildcards.trc}',
-                    bids_dir='{params.bids_dir}',
+                    derivatives_dir='{params.derivatives_dir}',
                     pvc_method='{params.pvc_method}',
                     ref_region='{params.ref_region}'
                 )" \
@@ -441,7 +453,8 @@ rule project_pet_data:
         func_L = PROJECT_PET_DATA_OUTPUTS["func_L"],
         func_R = PROJECT_PET_DATA_OUTPUTS["func_R"],
     params:
-        bids_dir = config["bids_dir"],
+        # bids_dir = config["bids_dir"],
+        derivatives_dir = config["output_dir"],
         subj_dir = os.path.join(root, FASTSURFER_DIR_NAME),
         hippunfold_dir = os.path.join(root, HIPPUNFOLD_DIR_NAME),
         ref_region = lambda wildcards: get_ref_region(),
@@ -461,7 +474,7 @@ rule project_pet_data:
                 subject='{wildcards.subject}',
                 session='{wildcards.session}',
                 trc='{wildcards.trc}',
-                bids_dir='{params.bids_dir}',
+                derivatives_dir='{params.derivatives_dir}',
                 subj_dir='{params.subj_dir}',
                 pvc_method='{params.pvc_method}',
                 ref_region='{params.ref_region}',
@@ -494,7 +507,8 @@ rule subcortical_map:
     output:
         csv = os.path.join(root, MICAPET_DIR_NAME, "sub-{subject}", "ses-{session}", "qc", "sub-{subject}_ses-{session}_pvc-"+get_pvc_method()+"_ref-" + get_ref_region() + "_trc-{trc}_subcortical_means_pet.csv"),
     params:
-        bids_dir = config["bids_dir"],
+        # bids_dir = config["bids_dir"],
+        derivatives_dir = config["output_dir"],
         subj_dir = os.path.join(root, FASTSURFER_DIR_NAME),
         ref_region = lambda wildcards: get_ref_region(),
         output_dir = root,
@@ -509,7 +523,7 @@ rule subcortical_map:
                 subject='{wildcards.subject}',
                 session='{wildcards.session}',
                 trc='{wildcards.trc}',
-                bids_dir='{params.bids_dir}',
+                derivatives_dir='{params.derivatives_dir}',
                 subj_dir='{params.subj_dir}',
                 pvc_method='{params.pvc_method}',
                 ref_region='{params.ref_region}'
@@ -534,6 +548,7 @@ rule report:
         report = os.path.join(root, MICAPET_DIR_NAME, "sub-{subject}", "ses-{session}", "report", "sub-{subject}_ses-{session}_pvc-"+get_pvc_method()+"_ref-"+get_ref_region()+"_trc-{trc}_report.html"),
     params:
         bids_dir = config["bids_dir"],
+        derivatives_dir = config["output_dir"],
         subj_dir = os.path.join(root, FASTSURFER_DIR_NAME),
         ref_region = lambda wildcards: get_ref_region(),
         output_dir = root,
@@ -553,6 +568,7 @@ rule report:
                 session='{wildcards.session}',
                 trc='{wildcards.trc}',
                 bids_dir='{params.bids_dir}',
+                derivatives_dir='{params.derivatives_dir}',
                 subj_dir='{params.subj_dir}',
                 pvc_method='{params.pvc_method}',
                 ref_region='{params.ref_region}',
